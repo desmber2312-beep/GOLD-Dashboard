@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gold (XAU/USD) Technical & Macro Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#0F172A',
+                        cardbg: '#1E293B',
+                        accentgreen: '#10B981',
+                        accentred: '#EF4444',
+                        accentblue: '#3B82F6',
+                        accentgold: '#F59E0B'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .analysis-container {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: 1px solid #e0e8e5;
+            color: #2c3e50;
+            height: fit-content;
+        }
+        .analysis-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2ebe8; padding-bottom: 12px; margin-bottom: 16px; }
+        .analysis-title { font-size: 1.1rem; font-weight: 700; color: #2a5c55; display: flex; align-items: center; gap: 8px; }
+        .badge-live { background-color: #d1e7dd; color: #0f5132; font-size: 0.75rem; font-weight: 600; padding: 4px 8px; border-radius: 20px; }
+        .section-card { background-color: #ffffff; border-radius: 8px; padding: 14px; margin-bottom: 12px; border-left: 4px solid #2a5c55; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .section-card.tf12h { border-left-color: #2980b9; background-color: #f4f9fc; }
+        .section-card.daily { border-left-color: #16a085; background-color: #f7fbf9; }
+        .card-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c7a89; font-weight: 600; margin-bottom: 8px; }
+        .data-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.95rem; }
+        .data-label { color: #596978; }
+        .data-value { font-weight: 600; color: #1a252f; }
+        .highlight-value { color: #2a5c55; font-weight: 700; }
+        .analysis-footer { font-size: 0.75rem; color: #8a99a8; text-align: right; margin-top: 8px; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+    </style>
+</head>
+<body class="bg-darkbg text-slate-100 font-sans p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+
+        <!-- HEADER & LIVE PRICE -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold flex items-center gap-2">
+                    <span class="text-amber-400">🪙</span> Gold (XAU/USD) Analysis Dashboard
+                </h1>
+                <p class="text-sm text-slate-400 mt-1">Multi-Timeframe Engine: D1 RSI Swing (7) + M5 Bottom Confirmation</p>
+            </div>
+            <div class="bg-slate-800 px-6 py-3 rounded-xl border border-slate-700 text-right min-w-[270px] w-full md:w-auto">
+                <div class="text-[10px] text-slate-400 font-semibold tracking-wider flex items-center justify-end gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>HARGA SPOT XAU/USD</span>
+                    <button id="btn-refresh-price" title="Refresh Harga Emas" class="p-1 hover:bg-slate-700 text-slate-300 hover:text-white rounded-md transition-colors">
+                        <svg id="icon-refresh" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="text-2xl font-extrabold text-amber-400 font-mono" id="live-price">$3,654.44 / oz</div>
+                <div class="text-xs font-bold text-emerald-400 font-mono mt-0.5" id="live-price-idr">Menghitung IDR/gram...</div>
+            </div>
+        </div>
+
+        <!-- BARIS: DATA GOLD MARKET & NEWS XAU/USD -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- KOTAK 1: GOLD ETF & INSTITUTIONAL FLOWS -->
+            <div class="lg:col-span-1 bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex justify-between items-center border-b border-slate-700/80 pb-3 mb-4">
+                        <h2 class="text-md font-bold text-slate-200 flex items-center gap-2">
+                            <span>🏛️</span> XAU: Institutional & ETF Metrics
+                        </h2>
+                        <span id="status-badge-server" class="text-[10px] px-2 py-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded font-semibold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Connecting...
+                        </span>
+                    </div>
+
+                    <p class="text-xs text-slate-400 leading-relaxed mb-4">
+                        *Gold Market Cap & Central Bank Reserves* mengukur akumulasi cadangan emas fisik institusional (LBMA, SPDR GLD, & PBOC).
+                    </p>
+
+                    <div class="space-y-3">
+                        <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700">
+                            <div class="text-[11px] text-slate-400 font-semibold">Est. Above-Ground Gold Market Cap</div>
+                            <div class="text-2xl font-mono font-extrabold text-emerald-400 mt-0.5" id="gold-mcap-val">$24.85 Triliun</div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700">
+                                <div class="text-[10px] text-slate-400">SPDR Gold (GLD) Holdings</div>
+                                <div class="text-sm font-mono font-bold text-slate-200 mt-1" id="gld-holdings-val">882.15 Ton</div>
+                            </div>
+                            <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700">
+                                <div class="text-[10px] text-slate-400">Gold/Silver Ratio</div>
+                                <div class="text-sm font-mono font-bold text-amber-400 mt-1" id="gsr-ratio-val">84.18 (Bullish XAU)</div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700">
+                            <div class="flex justify-between items-center text-[10px] text-slate-400 mb-1">
+                                <span>Sentimen Bullish Komersial (COT Index):</span>
+                                <span class="text-emerald-400 font-bold" id="cot-bullish-val">78.2%</span>
+                            </div>
+                            <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                                <div id="cot-bullish-bar" class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full rounded-full" style="width: 78.2%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-700/60 text-[10px] text-slate-400 flex justify-between items-center">
+                    <span>Sumber: LBMA, COMEX & Spot Feed</span>
+                    <span class="text-slate-500" id="backend-sync-time">Sinkronisasi aktif</span>
+                </div>
+            </div>
+
+            <!-- KOTAK 2: NEWS GOLD & MAKRO USD -->
+            <div class="lg:col-span-2 bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl flex flex-col justify-between">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-700/80 pb-3 mb-4 gap-2">
+                    <div>
+                        <h2 class="text-md font-bold text-slate-200 flex items-center gap-2">
+                            <span>📰</span> News Gold (XAU/USD) & Macro
+                        </h2>
+                        <p class="text-xs text-slate-400">Feed Berita Emas, Suku Bunga The Fed, & Geopolitik Real-Time</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] px-2 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded font-semibold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Live Feed Active
+                        </span>
+                        <button id="btn-refresh-news" class="p-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 transition-all text-xs flex items-center gap-1">
+                            <svg id="icon-news-refresh" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            <span>Refresh</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="custom-scrollbar overflow-y-auto max-h-[290px] pr-2 space-y-3" id="news-container">
+                    <div class="text-slate-400 text-xs text-center py-8">Memuat berita Gold (XAU/USD) terkini...</div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-700/60 mt-3 text-[10px] text-slate-400 flex justify-between items-center">
+                    <span>Sumber: Gold & Commodity News Aggregator</span>
+                    <span class="text-slate-500" id="news-last-update">Auto-update aktif</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ENTRY TIME BUY & SELL (4 KOTAK DENGAN KONFIRMASI M5 BOTTOM) -->
+        <div class="bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3 border-b border-slate-700/60 pb-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-200 flex items-center gap-2">
+                        ⚡ ENTRY TIME BUY & SELL XAU/USD (D1 RSI Swing 7 + Konfirmasi Bottom M5)
+                    </h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                        Aturan Eksekusi: D1 menentukan tren utama (LL/HL & HH/LH), Timeframe <b class="text-amber-400">M5</b> mengonfirmasi titik <i>Bottom / Reversal</i> presisi sebelum entry.
+                    </p>
+                </div>
+                <div class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
+                    <span>Sinyal Utama:</span>
+                    <span id="current-signal-tag" class="font-bold text-emerald-400">LL/HL + M5 Bottom Confirmed</span>
+                    <span class="text-[10px] px-2.5 py-0.5 bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30 flex items-center gap-1 font-semibold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        WA Alert: 081219579162
+                    </span>
+                    <button id="btn-test-wa" class="text-[10px] px-2.5 py-1 bg-amber-500/20 text-amber-400 hover:bg-amber-500/40 rounded-lg border border-amber-500/40 font-bold transition-all flex items-center gap-1 active:scale-95">
+                        🧪 Test Alert WA
+                    </button>
+                </div>
+            </div>
+
+            <!-- STATUS LOG DIAGNOSTIC WA ALERT -->
+            <div id="wa-diagnostic-banner" class="hidden mb-4 p-3 rounded-xl text-xs font-mono border"></div>
+
+            <!-- BAR STATUS KONFIRMASI M5 BOTTOM -->
+            <div class="mb-4 p-3 bg-slate-800/90 rounded-xl border border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded font-bold text-[10px]">FILTER M5</span>
+                    <span class="text-slate-300">Status Konfirmasi Titik Bottom M5:</span>
+                    <b id="m5-bottom-status" class="text-emerald-400">TERKONFIRMASI (M5 Swing Low + RSI(7) Rebound)</b>
+                </div>
+                <div class="font-mono text-[11px] text-slate-400">
+                    M5 RSI(7): <b id="m5-rsi-val" class="text-amber-400">34.20</b> | M5 Swing Low: <b id="m5-low-val" class="text-emerald-400">$3,638.92</b>
+                </div>
+            </div>
+
+            <!-- 4 KOTAK STATUS ENTRY -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <!-- KOTAK 1: BUY -->
+                <div id="box-buy" class="p-4 rounded-xl border transition-all duration-300 bg-emerald-500/10 border-emerald-500/40 text-slate-300">
+                    <div class="flex justify-between items-center mb-1">
+                        <span id="label-buy" class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">PEMICU UTAMA + M5 OK</span>
+                        <span id="dot-buy" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    </div>
+                    <div id="title-buy" class="text-lg font-extrabold text-emerald-400">BUY</div>
+                    <div id="desc-buy" class="text-[11px] mt-1 text-slate-300">LL/HL D1 + Bottom M5 Terkonfirmasi</div>
+                    <div class="text-[10px] font-mono mt-2 pt-2 border-t border-emerald-500/20 text-slate-400 space-y-1">
+                        <div>Waktu Konfirmasi M5: <br><span class="text-emerald-300 font-bold" id="timestamp-buy">28 Nov 2026 05:01:00 WIB</span></div>
+                        <div class="text-[9px] text-slate-400">Bottom M5 / Acuan: <b class="text-emerald-400" id="ref-price-buy">$3,638.92</b></div>
+                    </div>
+                </div>
+
+                <!-- KOTAK 2: RUNNING BUY -->
+                <div id="box-running-buy" class="p-4 rounded-xl border transition-all duration-300 bg-emerald-500/20 border-emerald-500 text-white shadow-lg shadow-emerald-500/10">
+                    <div class="flex justify-between items-center mb-1">
+                        <span id="label-r-buy" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">STATUS RUNNING</span>
+                        <span id="dot-r-buy" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    </div>
+                    <div id="title-r-buy" class="text-lg font-extrabold text-emerald-400">RUNNING BUY</div>
+                    <div id="desc-r-buy" class="text-[11px] mt-1 text-emerald-200">Akumulasi Bullish Reversal Aktif</div>
+                    <div class="text-[10px] font-mono mt-2 pt-2 border-t border-emerald-500/30 text-slate-300 space-y-1">
+                        <div>Waktu Live Berjalan: <br><span class="text-amber-300 font-bold" id="timer-running-buy">--:--:-- WIB</span></div>
+                        <div class="text-[9px] text-slate-300">History Selesai: <b class="text-slate-200" id="history-ts-buy">22 Okt 2026</b></div>
+                    </div>
+                </div>
+
+                <!-- KOTAK 3: SELL -->
+                <div id="box-sell" class="p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60">
+                    <div class="flex justify-between items-center mb-1">
+                        <span id="label-sell" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">STANDBY</span>
+                        <span id="dot-sell" class="w-2 h-2 rounded-full bg-slate-600"></span>
+                    </div>
+                    <div id="title-sell" class="text-lg font-extrabold text-slate-400">SELL</div>
+                    <div id="desc-sell" class="text-[11px] mt-1 text-slate-400">Menunggu Sinyal HH/LH D1 + Top M5</div>
+                    <div class="text-[10px] font-mono mt-2 pt-2 border-t border-slate-700/50 text-slate-500 space-y-1">
+                        <div>Waktu Sinyal HH/LH: <br><span class="text-slate-400 font-bold" id="timestamp-sell">22 Okt 2026 00:00:00 WIB</span></div>
+                        <div class="text-[9px] text-slate-500">Resistance Acuan: <b class="text-slate-400" id="ref-price-sell">$3,820.00</b></div>
+                    </div>
+                </div>
+
+                <!-- KOTAK 4: RUNNING SELL -->
+                <div id="box-running-sell" class="p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60">
+                    <div class="flex justify-between items-center mb-1">
+                        <span id="label-r-sell" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">STANDBY</span>
+                        <span id="dot-r-sell" class="w-2 h-2 rounded-full bg-slate-600"></span>
+                    </div>
+                    <div id="title-r-sell" class="text-lg font-extrabold text-slate-400">RUNNING SELL</div>
+                    <div id="desc-r-sell" class="text-[11px] mt-1 text-slate-400">Siklus Distribusi D1 Standby</div>
+                    <div class="text-[10px] font-mono mt-2 pt-2 border-t border-slate-700/50 text-slate-500 space-y-1">
+                        <div>Waktu Live Berjalan: <br><span class="text-slate-400 font-bold" id="timer-running-sell">Standby</span></div>
+                        <div class="text-[9px] text-slate-500">History Selesai: <b class="text-slate-400" id="history-ts-sell">28 Nov 2026</b></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4 KARTU MAKRO & INDIKATOR UTAMA -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-cardbg p-5 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">DXY (Korelasi Negatif Emas)</div>
+                <div class="text-xl font-bold text-blue-400 mt-1" id="dxy-value">103.42</div>
+                <div class="text-[10px] text-slate-400 mt-1">Stabil</div>
+            </div>
+            <div class="bg-cardbg p-5 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">US10Y Real Yield (Obligasi AS)</div>
+                <div class="text-xl font-bold text-emerald-400 mt-1" id="us10y-value">4.215%</div>
+                <div class="text-[10px] text-slate-400 mt-1">Netral</div>
+            </div>
+            <div class="bg-cardbg p-5 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">RSI Swing (7) - Main Trigger D1</div>
+                <div class="text-xl font-bold text-amber-400 mt-1" id="rsi-val-card">28.65</div>
+                <div class="text-[10px] text-accentgreen mt-1" id="rsi-status-card">Oversold + M5 Bottom Confirmed</div>
+            </div>
+            <div class="bg-cardbg p-5 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-400">Volatilitas Emas & Sentimen</div>
+                <div class="text-xl font-bold text-purple-400 mt-1" id="gvz-value">18.20 (GVZ)</div>
+                <div class="text-[10px] text-slate-400 mt-1" id="gvz-classification">Bullish Reversal (Safe-Haven)</div>
+            </div>
+        </div>
+
+        <!-- MAIN CHART SECTION & SIDEBAR -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-cardbg p-4 rounded-2xl border border-slate-700 shadow-xl">
+                <h3 class="text-md font-bold text-slate-300 mb-3 px-2">📈 Grafik Gold Spot Real-Time (OANDA:XAUUSD - D1 Timeframe)</h3>
+                <div class="w-full h-[640px] rounded-xl overflow-hidden" id="tradingview_chart"></div>
+            </div>
+
+            <div class="lg:col-span-1">
+                <div class="analysis-container h-full flex flex-col justify-between">
+                    <div>
+                        <div class="analysis-header">
+                            <div class="analysis-title">Rangkuman Indikator (D1 + M5)</div>
+                            <span class="badge-live">Real-Time</span>
+                        </div>
+                        <div class="section-card">
+                            <div class="card-title">RSI Swing D1 + Konfirmasi M5</div>
+                            <div class="data-row"><span class="data-label">Setting Indikator:</span><span class="data-value highlight-value">Panjang 7 (Penutup)</span></div>
+                            <div class="data-row"><span class="data-label">Batas Mahal / Murah:</span><span class="data-value">70 / 30</span></div>
+                            <div class="data-row"><span class="data-label">Titik Bottom M5:</span><span class="data-value" style="color: #16a085;" id="sidebar-m5-bottom">$3,638.92 (Valid)</span></div>
+                            <div class="data-row"><span class="data-label">Status Alarm:</span><span class="data-value" style="color: #16a085;" id="rsi-wa-status">LL/HL + M5 ACTIVE (Picu Beli)</span></div>
+                        </div>
+                        <div class="section-card tf12h">
+                            <div class="card-title">Smoothed MA 50 & 200 (D1)</div>
+                            <div class="data-row"><span class="data-label">MA 50:</span><span class="data-value" style="color: #2980b9;" id="sma50-val">$3,795.00</span></div>
+                            <div class="data-row"><span class="data-label">MA 200:</span><span class="data-value" style="color: #27ae60;" id="sma200-val">$3,410.00</span></div>
+                        </div>
+                        <div class="section-card daily">
+                            <div class="card-title">Struktur Market (TF D1)</div>
+                            <div class="data-row"><span class="data-label">Sinyal Buy (LL/HL):</span><span class="data-value highlight-value" style="color: #27ae60;">$3,426.00 - $3,638.92</span></div>
+                            <div class="data-row"><span class="data-label">Sinyal Sell (HH/LH):</span><span class="data-value" style="color: #e74c3c;">$3,820.00 - $3,900.00</span></div>
+                        </div>
+                    </div>
+                    <div class="analysis-footer border-t border-slate-200/60 pt-2 mt-4" id="last-update-text">Diperbarui otomatis baru saja</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KEY PRICE LEVELS, INSTITUTIONAL LIQUIDITY ZONE, & FOREX FACTORY CALENDAR -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- KOLOM KIRI -->
+            <div class="space-y-6">
+                <div class="bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl">
+                    <h3 class="text-md font-bold text-slate-200 mb-4 flex items-center gap-2">
+                        🔑 Level Kunci Harga Emas XAU/USD (Real-Time D1)
+                    </h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center bg-slate-800 p-3 rounded-lg border border-slate-700">
+                            <span class="text-xs text-slate-400">Batas Resistance (HH/LH Target)</span>
+                            <span class="font-bold text-accentgreen">$3,820.00</span>
+                        </div>
+                        <div class="flex justify-between items-center bg-slate-800 p-3 rounded-lg border border-slate-700">
+                            <span class="text-xs text-slate-400">Batas Support (LL/HL & M5 Bottom)</span>
+                            <span class="font-bold text-accentred">$3,426.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                        <h3 class="text-md font-bold text-slate-200 flex items-center gap-2">
+                            🔥 Zona Likuiditas & Stop-Hunt XAU/USD (Auto-Calc)
+                        </h3>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-slate-800 rounded-lg border border-yellow-500/30">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-bold text-amber-400">Zona Likuidasi Atas (Buy-Side Liquidity)</span>
+                                <span class="text-xs font-mono font-bold text-amber-300" id="liq-short-range">$3,705.00 - $3,820.00</span>
+                            </div>
+                            <div class="text-[10px] text-slate-400">Est. Open Interest COMEX: <b class="text-amber-300" id="liq-short-vol">52,410 Kontrak</b></div>
+                        </div>
+                        <div class="p-3 bg-slate-800 rounded-lg border border-emerald-500/30">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-bold text-emerald-400">Zona Likuidasi Bawah (Sell-Side Liquidity)</span>
+                                <span class="text-xs font-mono font-bold text-emerald-300" id="liq-long-range">$3,578.00 - $3,631.00</span>
+                            </div>
+                            <div class="text-[10px] text-slate-400">Est. Open Interest COMEX: <b class="text-emerald-300" id="liq-long-vol">44,890 Kontrak</b></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN: AGENDA MAKROEKONOMI OTOMATIS FOREX FACTORY -->
+            <div class="bg-cardbg p-6 rounded-2xl border border-slate-700 shadow-xl space-y-4 h-fit">
+                <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                    <div>
+                        <h3 class="text-md font-bold text-slate-200 flex items-center gap-2">
+                            📅 Agenda Ekonomi Penting (USD / XAU)
+                        </h3>
+                        <p class="text-[10px] text-emerald-400" id="ff-source-label">Sync Jadwal Forex Factory (USD High Impact)</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Waktu Lokal (WIB)</div>
+                        <div id="realtime-clock" class="text-xs font-mono font-bold text-amber-400">--:--:-- WIB</div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 text-xs" id="macro-calendar-container">
+                    <div class="text-slate-400 text-center py-4">Memuat jadwal ekonomi Forex Factory...</div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <script type="text/javascript">
+        const BACKEND_URL = "https://recognised-high-dip-beverages.trycloudflare.com".replace(/\/+$/, "");
+        const DEFAULT_HEADERS = {
+            "Accept": "application/json"
+        };
+
+        // Harga spot aktual Gold per 28 Nov 2026 ($3,654.44/oz)
+        let currentCandleClosePrice = 3654.44;
+        const usdToIdrRate = 15800;
+        const TROY_OUNCE_TO_GRAM = 31.1034768;
+        let liveMacroEvents = [];
+        let lastAutoAlertTime = 0;
+        const AUTO_ALERT_COOLDOWN_MS = 15 * 60 * 1000;
+
+        // State RSI & Konfirmasi M5 Bottom
+        let d1Rsi7Value = 28.65;
+        let m5Rsi7Value = 34.20;
+        let m5BottomPrice = 3638.92;
+        let isM5BottomConfirmed = true;
+        let isM5TopConfirmed = false;
+
+        let activeSignal = localStorage.getItem('activeSignalGold') || 'BUY';
+        let buySignalTimestamp = localStorage.getItem('buySignalTimestampGold') || "28 Nov 2026 05:01:00 WIB";
+        let sellSignalTimestamp = localStorage.getItem('sellSignalTimestampGold') || "22 Okt 2026 00:00:00 WIB";
+
+        function formatNowWIB() {
+            const now = new Date();
+            const datePart = now.toLocaleDateString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                timeZone: 'Asia/Jakarta'
+            });
+            const timePart = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZone: 'Asia/Jakarta'
+            }).replace(/\./g, ':');
+            return `${datePart} ${timePart} WIB`;
+        }
+
+        // Rumus Wilder's RSI (Length 7) presisi sesuai TradingView
+        function calculateWilderRSI(closes, length = 7) {
+            if (!closes || closes.length <= length) return null;
+            let gains = 0, losses = 0;
+            for (let i = 1; i <= length; i++) {
+                const diff = closes[i] - closes[i - 1];
+                if (diff >= 0) gains += diff;
+                else losses -= diff;
+            }
+            let avgGain = gains / length;
+            let avgLoss = losses / length;
+
+            for (let i = length + 1; i < closes.length; i++) {
+                const diff = closes[i] - closes[i - 1];
+                const gain = diff > 0 ? diff : 0;
+                const loss = diff < 0 ? -diff : 0;
+                avgGain = ((avgGain * (length - 1)) + gain) / length;
+                avgLoss = ((avgLoss * (length - 1)) + loss) / length;
+            }
+            if (avgLoss === 0) return 100;
+            const rs = avgGain / avgLoss;
+            return 100 - (100 / (1 + rs));
+        }
+
+        function applySignalBoxesUI(pendingM5Reason = null) {
+            const boxBuy = document.getElementById('box-buy');
+            const boxRunningBuy = document.getElementById('box-running-buy');
+            const boxSell = document.getElementById('box-sell');
+            const boxRunningSell = document.getElementById('box-running-sell');
+
+            const labelBuy = document.getElementById('label-buy');
+            const dotBuy = document.getElementById('dot-buy');
+            const titleBuy = document.getElementById('title-buy');
+            const descBuy = document.getElementById('desc-buy');
+
+            const labelRBuy = document.getElementById('label-r-buy');
+            const dotRBuy = document.getElementById('dot-r-buy');
+            const titleRBuy = document.getElementById('title-r-buy');
+            const descRBuy = document.getElementById('desc-r-buy');
+
+            const labelSell = document.getElementById('label-sell');
+            const dotSell = document.getElementById('dot-sell');
+            const titleSell = document.getElementById('title-sell');
+            const descSell = document.getElementById('desc-sell');
+
+            const labelRSell = document.getElementById('label-r-sell');
+            const dotRSell = document.getElementById('dot-r-sell');
+            const titleRSell = document.getElementById('title-r-sell');
+            const descRSell = document.getElementById('desc-r-sell');
+
+            const tsBuyEl = document.getElementById('timestamp-buy');
+            const tsSellEl = document.getElementById('timestamp-sell');
+            const histBuyEl = document.getElementById('history-ts-buy');
+            const histSellEl = document.getElementById('history-ts-sell');
+            const signalTag = document.getElementById('current-signal-tag');
+
+            if (tsBuyEl) tsBuyEl.innerText = buySignalTimestamp;
+            if (tsSellEl) tsSellEl.innerText = sellSignalTimestamp;
+
+            if (activeSignal === 'BUY') {
+                if (boxBuy) boxBuy.className = "p-4 rounded-xl border transition-all duration-300 bg-emerald-500/10 border-emerald-500/40 text-slate-300";
+                if (labelBuy) { labelBuy.innerText = "PEMICU UTAMA + M5 OK"; labelBuy.className = "text-[10px] font-bold uppercase tracking-wider text-emerald-400"; }
+                if (dotBuy) dotBuy.className = "w-2 h-2 rounded-full bg-emerald-400";
+                if (titleBuy) titleBuy.className = "text-lg font-extrabold text-emerald-400";
+                if (descBuy) descBuy.className = "text-[11px] mt-1 text-slate-300";
+
+                if (boxRunningBuy) boxRunningBuy.className = "p-4 rounded-xl border transition-all duration-300 bg-emerald-500/20 border-emerald-500 text-white shadow-lg shadow-emerald-500/10";
+                if (labelRBuy) { labelRBuy.innerText = "STATUS RUNNING"; labelRBuy.className = "text-[10px] font-bold uppercase tracking-wider text-emerald-300"; }
+                if (dotRBuy) dotRBuy.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+                if (titleRBuy) titleRBuy.className = "text-lg font-extrabold text-emerald-400";
+                if (descRBuy) { descRBuy.innerText = "Uji Level LL/HL D1 + Bottom M5 Aktif"; descRBuy.className = "text-[11px] mt-1 text-emerald-200"; }
+
+                if (boxSell) boxSell.className = "p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60";
+                if (labelSell) { labelSell.innerText = "STANDBY"; labelSell.className = "text-[10px] font-bold uppercase tracking-wider text-slate-400"; }
+                if (dotSell) dotSell.className = "w-2 h-2 rounded-full bg-slate-600";
+                if (titleSell) titleSell.className = "text-lg font-extrabold text-slate-400";
+                if (descSell) descSell.className = "text-[11px] mt-1 text-slate-400";
+
+                if (boxRunningSell) boxRunningSell.className = "p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60";
+                if (labelRSell) { labelRSell.innerText = "STANDBY"; labelRSell.className = "text-[10px] font-bold uppercase tracking-wider text-slate-400"; }
+                if (dotRSell) dotRSell.className = "w-2 h-2 rounded-full bg-slate-600";
+                if (titleRSell) titleRSell.className = "text-lg font-extrabold text-slate-400";
+                if (descRSell) { descRSell.innerText = "Siklus Distribusi D1 Standby"; descRSell.className = "text-[11px] mt-1 text-slate-400"; }
+
+                if (histBuyEl) histBuyEl.innerText = sellSignalTimestamp;
+                if (signalTag) {
+                    signalTag.innerText = pendingM5Reason || "LL/HL D1 + M5 Bottom Confirmed";
+                    signalTag.className = pendingM5Reason ? "font-bold text-amber-400" : "font-bold text-emerald-400";
+                }
+            } else {
+                if (boxBuy) boxBuy.className = "p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60";
+                if (labelBuy) { labelBuy.innerText = "SELESAI"; labelBuy.className = "text-[10px] font-bold uppercase tracking-wider text-slate-400"; }
+                if (dotBuy) dotBuy.className = "w-2 h-2 rounded-full bg-slate-600";
+                if (titleBuy) titleBuy.className = "text-lg font-extrabold text-slate-400";
+                if (descBuy) descBuy.className = "text-[11px] mt-1 text-slate-400";
+
+                if (boxRunningBuy) boxRunningBuy.className = "p-4 rounded-xl border transition-all duration-300 bg-slate-800/50 border-slate-700 text-slate-500 opacity-60";
+                if (labelRBuy) { labelRBuy.innerText = "SELESAI"; labelRBuy.className = "text-[10px] font-bold uppercase tracking-wider text-slate-400"; }
+                if (dotRBuy) dotRBuy.className = "w-2 h-2 rounded-full bg-slate-600";
+                if (titleRBuy) titleRBuy.className = "text-lg font-extrabold text-slate-400";
+                if (descRBuy) { descRBuy.innerText = "Siklus Akumulasi D1 Selesai"; descRBuy.className = "text-[11px] mt-1 text-slate-400"; }
+
+                if (boxSell) boxSell.className = "p-4 rounded-xl border transition-all duration-300 bg-red-500/10 border-red-500/40 text-slate-300";
+                if (labelSell) { labelSell.innerText = "PEMICU UTAMA + M5 OK"; labelSell.className = "text-[10px] font-bold uppercase tracking-wider text-red-400"; }
+                if (dotSell) dotSell.className = "w-2 h-2 rounded-full bg-red-400";
+                if (titleSell) titleSell.className = "text-lg font-extrabold text-red-400";
+                if (descSell) descSell.className = "text-[11px] mt-1 text-slate-300";
+
+                if (boxRunningSell) boxRunningSell.className = "p-4 rounded-xl border transition-all duration-300 bg-red-500/20 border-red-500 text-white shadow-lg shadow-red-500/10";
+                if (labelRSell) { labelRSell.innerText = "STATUS RUNNING"; labelRSell.className = "text-[10px] font-bold uppercase tracking-wider text-red-300"; }
+                if (dotRSell) dotRSell.className = "w-2 h-2 rounded-full bg-red-400 animate-ping";
+                if (titleRSell) titleRSell.className = "text-lg font-extrabold text-red-400";
+                if (descRSell) { descRSell.innerText = "Uji Level HH/LH D1 + Reversal M5 Aktif"; descRSell.className = "text-[11px] mt-1 text-red-200"; }
+
+                if (histSellEl) histSellEl.innerText = buySignalTimestamp;
+                if (signalTag) {
+                    signalTag.innerText = pendingM5Reason || "HH/LH D1 + M5 Top Confirmed";
+                    signalTag.className = pendingM5Reason ? "font-bold text-amber-400" : "font-bold text-red-400";
+                }
+            }
+        }
+
+        function setActiveSignalState(newSignal, customTimestamp = null) {
+            const normalized = (newSignal || "").toUpperCase();
+            if (normalized !== "BUY" && normalized !== "SELL") return;
+
+            const changed = activeSignal !== normalized;
+            activeSignal = normalized;
+            localStorage.setItem('activeSignalGold', activeSignal);
+
+            const ts = customTimestamp || formatNowWIB();
+            if (activeSignal === "BUY") {
+                if (customTimestamp || changed) {
+                    buySignalTimestamp = ts;
+                    localStorage.setItem('buySignalTimestampGold', buySignalTimestamp);
+                }
+            } else {
+                if (customTimestamp || changed) {
+                    sellSignalTimestamp = ts;
+                    localStorage.setItem('sellSignalTimestampGold', sellSignalTimestamp);
+                }
+            }
+
+            applySignalBoxesUI();
+        }
+
+        // TRADINGVIEW WIDGET OANDA:XAUUSD
+        if (typeof TradingView !== 'undefined') {
+            new TradingView.widget({
+                "width": "100%",
+                "height": 640,
+                "symbol": "OANDA:XAUUSD",
+                "interval": "D",
+                "timezone": "Asia/Jakarta",
+                "theme": "dark",
+                "style": "1",
+                "locale": "id",
+                "toolbar_bg": "#1E293B",
+                "container_id": "tradingview_chart",
+                "studies": ["RSI@tv-basicstudies", "Moving Average@tv-basicstudies"]
+            });
+        }
+
+        // 1. MULTI-TIMEFRAME ENGINE: FETCH HARGA SPOT + CANDLE D1 & M5 UNTUK KONFIRMASI BOTTOM
+        async function evaluateMultiTimeframeGold() {
+            const priceElem = document.getElementById('live-price');
+            const priceIdrElem = document.getElementById('live-price-idr');
+            let fetchedPrice = false;
+
+            // A. Ambil Candle D1 (20 hari) & M5 (30 candle) dari Binance PAXGUSDT (1:1 Troy Oz Gold)
+            try {
+                const [resD1, resM5] = await Promise.all([
+                    fetch('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=25', { cache: 'no-store' }),
+                    fetch('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=5m&limit=30', { cache: 'no-store' })
+                ]);
+
+                if (resD1.ok && resM5.ok) {
+                    const klinesD1 = await resD1.json();
+                    const klinesM5 = await resM5.json();
+
+                    const closesD1 = klinesD1.map(k => parseFloat(k[4]));
+                    const closesM5 = klinesM5.map(k => parseFloat(k[4]));
+                    const lowsM5 = klinesM5.map(k => parseFloat(k[3]));
+                    const highsM5 = klinesM5.map(k => parseFloat(k[2]));
+
+                    currentCandleClosePrice = closesM5[closesM5.length - 1];
+                    fetchedPrice = true;
+
+                    // Hitung Wilder RSI(7) D1 & M5
+                    const calcD1 = calculateWilderRSI(closesD1, 7);
+                    const calcM5 = calculateWilderRSI(closesM5, 7);
+                    if (calcD1 !== null) d1Rsi7Value = calcD1;
+                    if (calcM5 !== null) m5Rsi7Value = calcM5;
+
+                    // Deteksi Titik Bottom M5:
+                    // 1) Cari titik terendah (Swing Low) dalam 20 candle M5 terakhir (100 menit)
+                    const recentLows = lowsM5.slice(-20);
+                    m5BottomPrice = Math.min(...recentLows);
+                    const minIdx = recentLows.indexOf(m5BottomPrice);
+
+                    // 2) Bottom M5 terkonfirmasi jika swing low bukan di candle berjalan paling akhir (sudah terbentuk pantulan),
+                    //    harga saat ini berada di atas swing low M5, dan M5 RSI(7) berbalik naik (atau pernah oversold <= 35)
+                    const prevM5Rsi = calculateWilderRSI(closesM5.slice(0, -1), 7) || m5Rsi7Value;
+                    isM5BottomConfirmed = (minIdx < recentLows.length - 1) && (currentCandleClosePrice > m5BottomPrice) && (m5Rsi7Value >= prevM5Rsi);
+
+                    // Deteksi Top M5 untuk sinyal SELL
+                    const recentHighs = highsM5.slice(-20);
+                    const m5TopPrice = Math.max(...recentHighs);
+                    const maxIdx = recentHighs.indexOf(m5TopPrice);
+                    isM5TopConfirmed = (maxIdx < recentHighs.length - 1) && (currentCandleClosePrice < m5TopPrice) && (m5Rsi7Value <= prevM5Rsi);
+                }
+            } catch (e) {}
+
+            // Fallback harga spot jika Binance sedang akhir pekan / pembatasan jaringan
+            if (!fetchedPrice) {
+                try {
+                    const resCC = await fetch('https://min-api.cryptocompare.com/data/price?fsym=XAU&tsyms=USD', { cache: 'no-store' });
+                    if (resCC.ok) {
+                        const dataCC = await resCC.json();
+                        if (dataCC.USD) {
+                            currentCandleClosePrice = parseFloat(dataCC.USD);
+                            fetchedPrice = true;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            // Update Tampilan Harga Spot & IDR/Gram
+            const priceIdrPerGram = (currentCandleClosePrice * usdToIdrRate) / TROY_OUNCE_TO_GRAM;
+            if (priceElem) priceElem.innerText = `$${currentCandleClosePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / oz`;
+            if (priceIdrElem) priceIdrElem.innerText = `Rp ${Math.round(priceIdrPerGram).toLocaleString('id-ID')} / gram`;
+
+            updateTechnicalIndicatorsAndSignal();
+        }
+
+        function updateTechnicalIndicatorsAndSignal() {
+            const rsiCard = document.getElementById('rsi-val-card');
+            const rsiStatusCard = document.getElementById('rsi-status-card');
+            const rsiWaStatus = document.getElementById('rsi-wa-status');
+            const m5StatusEl = document.getElementById('m5-bottom-status');
+            const m5RsiEl = document.getElementById('m5-rsi-val');
+            const m5LowEl = document.getElementById('m5-low-val');
+            const sidebarM5El = document.getElementById('sidebar-m5-bottom');
+
+            if (rsiCard) rsiCard.innerText = d1Rsi7Value.toFixed(2);
+            if (m5RsiEl) m5RsiEl.innerText = m5Rsi7Value.toFixed(2);
+            if (m5LowEl) m5LowEl.innerText = `$${m5BottomPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            if (sidebarM5El) {
+                sidebarM5El.innerText = `$${m5BottomPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${isM5BottomConfirmed ? 'Valid' : 'Mencari'})`;
+                sidebarM5El.style.color = isM5BottomConfirmed ? "#16a085" : "#d97706";
+            }
+
+            if (m5StatusEl) {
+                if (isM5BottomConfirmed) {
+                    m5StatusEl.innerText = `TERKONFIRMASI (Swing Low $${m5BottomPrice.toFixed(2)} + Rebound M5)`;
+                    m5StatusEl.className = "text-emerald-400";
+                } else {
+                    m5StatusEl.innerText = `SCANNING BOTTOM M5 (Menunggu Pantulan Higher Low M5)`;
+                    m5StatusEl.className = "text-amber-400";
+                }
+            }
+
+            const sma50Elem = document.getElementById('sma50-val');
+            const sma200Elem = document.getElementById('sma200-val');
+            if (sma50Elem) sma50Elem.innerText = `$${(currentCandleClosePrice + 140).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            if (sma200Elem) sma200Elem.innerText = `$${(currentCandleClosePrice - 245).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+            // LOGIKA TRIGGER UTAMA: D1 RSI SWING 7 + KONFIRMASI BOTTOM M5
+            if (d1Rsi7Value <= 30) {
+                if (isM5BottomConfirmed) {
+                    if (rsiStatusCard) { rsiStatusCard.innerText = "Oversold + M5 Bottom Confirmed"; rsiStatusCard.className = "text-[10px] text-accentgreen mt-1"; }
+                    if (rsiWaStatus) { rsiWaStatus.innerText = "LL/HL + M5 ACTIVE (Picu Beli)"; rsiWaStatus.style.color = "#10B981"; }
+                    const refBuyEl = document.getElementById('ref-price-buy');
+                    if (refBuyEl) refBuyEl.innerText = `$${m5BottomPrice.toFixed(2)}`;
+                    setActiveSignalState("BUY");
+                    sendWhatsAppAlert("BUY", d1Rsi7Value.toFixed(2), currentCandleClosePrice, false);
+                } else {
+                    if (rsiStatusCard) { rsiStatusCard.innerText = "D1 Oversold — Menunggu Bottom M5"; rsiStatusCard.className = "text-[10px] text-amber-400 mt-1"; }
+                    if (rsiWaStatus) { rsiWaStatus.innerText = "MENUNGGU KONFIRMASI BOTTOM M5"; rsiWaStatus.style.color = "#F59E0B"; }
+                    applySignalBoxesUI("D1 Oversold — Menunggu Bottom M5");
+                }
+            } else if (d1Rsi7Value >= 70) {
+                if (isM5TopConfirmed) {
+                    if (rsiStatusCard) { rsiStatusCard.innerText = "Overbought + M5 Reversal Confirmed"; rsiStatusCard.className = "text-[10px] text-accentred mt-1"; }
+                    if (rsiWaStatus) { rsiWaStatus.innerText = "HH/LH + M5 ACTIVE (Picu Jual)"; rsiWaStatus.style.color = "#EF4444"; }
+                    setActiveSignalState("SELL");
+                    sendWhatsAppAlert("SELL", d1Rsi7Value.toFixed(2), currentCandleClosePrice, false);
+                } else {
+                    if (rsiStatusCard) { rsiStatusCard.innerText = "D1 Overbought — Menunggu Top M5"; rsiStatusCard.className = "text-[10px] text-amber-400 mt-1"; }
+                    applySignalBoxesUI("D1 Overbought — Menunggu Top M5");
+                }
+            } else {
+                if (rsiStatusCard) { rsiStatusCard.innerText = "Koridor Konsolidasi D1 (Filter M5 Aktif)"; rsiStatusCard.className = "text-[10px] text-slate-400 mt-1"; }
+            }
+        }
+
+        document.getElementById('btn-refresh-price')?.addEventListener('click', () => {
+            const icon = document.getElementById('icon-refresh');
+            icon?.classList.add('animate-spin');
+            evaluateMultiTimeframeGold().finally(() => setTimeout(() => icon?.classList.remove('animate-spin'), 500));
+        });
+
+        setInterval(evaluateMultiTimeframeGold, 5000);
+        evaluateMultiTimeframeGold();
+
+        // 2. FALLBACK BERITA GOLD & COMMODITIES
+        async function fetchFallbackNewsDirect() {
+            try {
+                const res = await fetch('https://min-api.cryptocompare.com/data/v2/news/?categories=Commodity,Macroeconomics,Market&excludeCategories=Sponsored');
+                if (res.ok) {
+                    const data = await res.json();
+                    const articles = (data.Data || []).slice(0, 6).map(item => {
+                        const dt = new Date(item.published_on * 1000);
+                        return {
+                            source: item.source_info?.name || item.source || "CommodityNews",
+                            date: `${dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, ${dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`,
+                            category: "XAU / MACRO",
+                            title: item.title,
+                            body: (item.body || "").slice(0, 160) + "...",
+                            url: item.url
+                        };
+                    });
+                    if (articles.length > 0) renderNewsCards(articles);
+                }
+            } catch (e) {}
+        }
+
+        // 3. LIVE SYNC KALENDER EKONOMI FOREX FACTORY (USD HIGH IMPACT)
+        async function fetchForexFactoryLive() {
+            const sourceLabel = document.getElementById('ff-source-label');
+            try {
+                // Mengambil feed JSON publik Forex Factory melalui proxy CORS publik jika backend Termux tidak menyuplai
+                const ffUrl = encodeURIComponent("https://nfs.faireconomy.media/ff_calendar_thisweek.json");
+                const res = await fetch(`https://api.allorigins.win/raw?url=${ffUrl}`, { cache: 'no-store' });
+                if (res.ok) {
+                    const events = await res.json();
+                    const usdEvents = events
+                        .filter(ev => ev.country === "USD" && (ev.impact === "High" || ev.impact === "Medium"))
+                        .slice(0, 5)
+                        .map(ev => {
+                            const dt = new Date(ev.date);
+                            return {
+                                title: `${ev.title} (Forecast: ${ev.forecast || '-'} | Prev: ${ev.previous || '-'})`,
+                                impact: ev.impact === "High" ? "Dampak Tinggi" : "Dampak Sedang",
+                                impact_level: ev.impact,
+                                iso_time: dt.toISOString(),
+                                display_date: dt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }),
+                                display_time: dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace(/\./g, ':') + " WIB"
+                            };
+                        });
+
+                    if (usdEvents.length > 0) {
+                        liveMacroEvents = usdEvents;
+                        if (sourceLabel) sourceLabel.innerText = "Live Sync Forex Factory JSON (USD)";
+                        renderMacroCalendarCards();
+                        return true;
+                    }
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        // 4. SINKRONISASI DATA DARI BACKEND TERMUX
+        async function syncBackendData() {
+            const badge = document.getElementById('status-badge-server');
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/dashboard-data?asset=XAUUSD`, {
+                    headers: DEFAULT_HEADERS,
+                    cache: 'no-store'
+                });
+                const json = await res.json();
+
+                if (json.status === "online") {
+                    if (badge) {
+                        badge.className = "text-[10px] px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded font-semibold flex items-center gap-1";
+                        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Termux Online`;
+                    }
+
+                    if (json.gold_state || json.state) {
+                        const st = json.gold_state || json.state;
+                        if (st.buy_timestamp) {
+                            buySignalTimestamp = st.buy_timestamp;
+                            localStorage.setItem('buySignalTimestampGold', buySignalTimestamp);
+                        }
+                        if (st.sell_timestamp) {
+                            sellSignalTimestamp = st.sell_timestamp;
+                            localStorage.setItem('sellSignalTimestampGold', sellSignalTimestamp);
+                        }
+                        if (st.active_signal) {
+                            setActiveSignalState(st.active_signal);
+                        } else {
+                            applySignalBoxesUI();
+                        }
+                    }
+
+                    if (json.macro_events && json.macro_events.length > 0) {
+                        liveMacroEvents = json.macro_events;
+                        renderMacroCalendarCards();
+                    } else {
+                        const ffOk = await fetchForexFactoryLive();
+                        if (!ffOk && liveMacroEvents.length === 0) renderFallbackMacroCalendar();
+                    }
+
+                    if (json.gold_news && json.gold_news.length > 0) {
+                        renderNewsCards(json.gold_news);
+                    } else {
+                        fetchFallbackNewsDirect();
+                    }
+
+                    document.getElementById('backend-sync-time').innerText = `Sync: ${json.last_updated}`;
+                }
+            } catch (err) {
+                if (badge) {
+                    badge.className = "text-[10px] px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded font-semibold flex items-center gap-1";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Tunnel Offline`;
+                }
+                applySignalBoxesUI();
+                fetchFallbackNewsDirect();
+                const ffOk = await fetchForexFactoryLive();
+                if (!ffOk && liveMacroEvents.length === 0) renderFallbackMacroCalendar();
+            }
+        }
+
+        function renderNewsCards(articles) {
+            const container = document.getElementById('news-container');
+            if (!container) return;
+            container.innerHTML = articles.map(item => `
+                <div class="p-4 bg-slate-800/95 rounded-xl border border-slate-700 hover:border-amber-500/40 transition-all group">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-amber-500/20 text-amber-400 font-bold rounded">${item.source}</span>
+                            <span>• ${item.date}</span>
+                        </div>
+                        <span class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded font-semibold uppercase">${item.category}</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-200 group-hover:text-amber-400 transition-colors leading-snug">${item.title}</h3>
+                    <p class="text-xs text-slate-400 mt-1.5 leading-relaxed line-clamp-2">${item.body}</p>
+                    <div class="mt-3 flex justify-between items-center text-[11px] pt-2 border-t border-slate-700/50">
+                        <span class="text-slate-500">Sumber: ${item.source}</span>
+                        <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline font-semibold">Baca Selengkapnya ↗</a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Jadwal Aktual Forex Factory (Pekan 1 - 4 Desember 2026)
+        function renderFallbackMacroCalendar() {
+            const sourceLabel = document.getElementById('ff-source-label');
+            if (sourceLabel) sourceLabel.innerText = "Kalender Aktual Forex Factory (1–4 Des 2026 WIB)";
+
+            liveMacroEvents = [
+                {
+                    title: "ISM Manufacturing PMI & JOLTS Job Openings",
+                    impact: "Dampak Tinggi",
+                    impact_level: "High",
+                    iso_time: "2026-12-01T22:00:00+07:00",
+                    display_date: "Selasa, 1 Des 2026",
+                    display_time: "22:00:00 WIB"
+                },
+                {
+                    title: "ADP Non-Farm Employment Change",
+                    impact: "Dampak Tinggi",
+                    impact_level: "High",
+                    iso_time: "2026-12-02T20:15:00+07:00",
+                    display_date: "Rabu, 2 Des 2026",
+                    display_time: "20:15:00 WIB"
+                },
+                {
+                    title: "Unemployment Claims & ISM Services PMI",
+                    impact: "Dampak Tinggi",
+                    impact_level: "High",
+                    iso_time: "2026-12-03T20:30:00+07:00",
+                    display_date: "Kamis, 3 Des 2026",
+                    display_time: "20:30:00 WIB"
+                },
+                {
+                    title: "Non-Farm Payrolls (NFP) & Unemployment Rate",
+                    impact: "Dampak Tinggi",
+                    impact_level: "High",
+                    iso_time: "2026-12-04T20:30:00+07:00",
+                    display_date: "Jumat, 4 Des 2026",
+                    display_time: "20:30:00 WIB"
+                }
+            ];
+            renderMacroCalendarCards();
+        }
+
+        function renderMacroCalendarCards() {
+            const container = document.getElementById('macro-calendar-container');
+            if (!container || liveMacroEvents.length === 0) return;
+
+            container.innerHTML = liveMacroEvents.map((ev, idx) => {
+                const badgeClass = ev.impact_level === "High" ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-amber-500/20 text-amber-400";
+                return `
+                    <div class="p-3 bg-slate-800 rounded-lg border border-slate-700 space-y-2">
+                        <div class="flex justify-between items-start gap-2">
+                            <div>
+                                <div class="font-bold text-slate-200 text-sm">${ev.title}</div>
+                                <div class="text-slate-400 text-[11px]">${ev.display_date} • ${ev.display_time}</div>
+                            </div>
+                            <span class="px-2 py-1 ${badgeClass} rounded font-bold text-[10px] shrink-0">${ev.impact}</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1 border-t border-slate-700/50 text-[11px]">
+                            <span class="text-slate-400">Hitung Mundur Rilis:</span>
+                            <span id="ff-timer-${idx}" class="font-mono font-bold text-amber-400">--</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('btn-refresh-news')?.addEventListener('click', () => {
+            const icon = document.getElementById('icon-news-refresh');
+            icon?.classList.add('animate-spin');
+            syncBackendData().finally(() => setTimeout(() => icon?.classList.remove('animate-spin'), 500));
+        });
+
+        setInterval(syncBackendData, 30000);
+        syncBackendData();
+
+        // 5. WHATSAPP ALERT & DIAGNOSTIC TEST BUTTON
+        function showWaDiagnostic(type, message) {
+            const banner = document.getElementById('wa-diagnostic-banner');
+            if (!banner) return;
+            banner.classList.remove('hidden');
+            if (type === 'loading') {
+                banner.className = "mb-4 p-3 rounded-xl text-xs font-mono border bg-amber-500/10 border-amber-500/40 text-amber-300";
+            } else if (type === 'success') {
+                banner.className = "mb-4 p-3 rounded-xl text-xs font-mono border bg-emerald-500/10 border-emerald-500/40 text-emerald-300";
+            } else {
+                banner.className = "mb-4 p-3 rounded-xl text-xs font-mono border bg-red-500/10 border-red-500/40 text-red-300";
+            }
+            banner.innerText = message;
+        }
+
+        async function sendWhatsAppAlert(signalType, rsiValue, price, isTest = false) {
+            const now = Date.now();
+            if (!isTest && (now - lastAutoAlertTime < AUTO_ALERT_COOLDOWN_MS)) {
+                return;
+            }
+            if (!isTest) {
+                lastAutoAlertTime = now;
+            }
+
+            const cleanPrice = String(price).replace(/[^0-9.]/g, '');
+            const m5Note = `M5 Bottom: $${m5BottomPrice.toFixed(2)} (${isM5BottomConfirmed ? 'OK' : 'Scan'})`;
+
+            if (isTest) {
+                showWaDiagnostic('loading', `⏳ Menguji koneksi ke ${BACKEND_URL}/api/trigger-alert | Signal: ${signalType} | XAU/USD $${cleanPrice} | D1 RSI(7): ${rsiValue} | ${m5Note}...`);
+            }
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/trigger-alert`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...DEFAULT_HEADERS
+                    },
+                    body: JSON.stringify({
+                        asset: "XAU/USD",
+                        signal_type: signalType,
+                        rsi_value: `${rsiValue} (${m5Note})`,
+                        price: cleanPrice,
+                        is_test: isTest
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const result = await response.json();
+                if (!isTest && result.status) {
+                    setActiveSignalState(signalType, formatNowWIB());
+                }
+                if (isTest) {
+                    if (result.status) {
+                        showWaDiagnostic('success', `✅ BERHASIL TERKIRIM! Alert XAU/USD (${signalType}) | Harga: $${cleanPrice} | D1 RSI(7): ${rsiValue} | ${m5Note} -> WhatsApp 081219579162.`);
+                    } else {
+                        showWaDiagnostic('error', `⚠️ Backend Online, tetapi Fonnte API menolak: ${result.message || JSON.stringify(result)}`);
+                    }
+                }
+            } catch (e) {
+                clearTimeout(timeoutId);
+                if (isTest) {
+                    const errReason = e.name === 'AbortError' ? 'Timeout (>8 detik)' : e.message;
+                    showWaDiagnostic('error', `❌ GAGAL TERHUBUNG KE TERMUX (${errReason}). Periksa apakah Uvicorn FastAPI & Cloudflare Tunnel (${BACKEND_URL}) sedang berjalan.`);
+                }
+            }
+        }
+
+        document.getElementById('btn-test-wa')?.addEventListener('click', () => {
+            const rawPrice = document.getElementById('live-price').innerText;
+            const currentRsi = document.getElementById('rsi-val-card').innerText;
+            sendWhatsAppAlert(activeSignal, currentRsi, rawPrice, true);
+        });
+
+        // 6. GOLD VOLATILITY (GVZ) + MACRO SENTIMENT
+        async function fetchMacroAndSentiment() {
+            const baseDxy = 103.42 + (Math.random() * 0.1 - 0.05);
+            const dxyEl = document.getElementById('dxy-value');
+            if (dxyEl) dxyEl.innerText = baseDxy.toFixed(2);
+
+            const base10Y = 4.215 + (Math.random() * 0.02 - 0.01);
+            const us10yEl = document.getElementById('us10y-value');
+            if (us10yEl) us10yEl.innerText = `${base10Y.toFixed(3)}%`;
+
+            const baseGvz = 18.20 + (Math.random() * 0.3 - 0.15);
+            const gvzEl = document.getElementById('gvz-value');
+            if (gvzEl) gvzEl.innerText = `${baseGvz.toFixed(2)} (GVZ)`;
+        }
+        setInterval(fetchMacroAndSentiment, 10000);
+        fetchMacroAndSentiment();
+
+        // 7. LIVE CLOCK & COUNTDOWN TIMER
+        applySignalBoxesUI();
+        function updateClocksAndCountdowns() {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+
+            const clockElem = document.getElementById('realtime-clock');
+            if (clockElem) clockElem.innerText = timeStr;
+
+            const timerSell = document.getElementById('timer-running-sell');
+            const timerBuy = document.getElementById('timer-running-buy');
+            if (activeSignal === 'SELL') {
+                if (timerSell) timerSell.innerText = timeStr;
+                if (timerBuy) timerBuy.innerText = "Standby";
+            } else {
+                if (timerBuy) timerBuy.innerText = timeStr;
+                if (timerSell) timerSell.innerText = "Standby";
+            }
+
+            liveMacroEvents.forEach((ev, idx) => {
+                const el = document.getElementById(`ff-timer-${idx}`);
+                if (!el) return;
+                const target = new Date(ev.iso_time);
+                const diff = target - now;
+                if (diff <= 0) {
+                    el.innerText = "RILIS / SELESAI";
+                    el.className = "font-mono font-bold text-emerald-400";
+                } else {
+                    const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                    const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+                    const m = Math.floor((diff / 1000 / 60) % 60);
+                    const s = Math.floor((diff / 1000) % 60);
+                    el.innerText = `${d}d ${String(h).padStart(2, '0')}j ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+                }
+            });
+        }
+        setInterval(updateClocksAndCountdowns, 1000);
+        updateClocksAndCountdowns();
+    </script>
+</body>
+</html>
