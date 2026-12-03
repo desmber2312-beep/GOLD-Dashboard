@@ -384,12 +384,12 @@
 
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script type="text/javascript">
-        const BACKEND_URL = "https://gold-backend-production-7bf27690.up.railway.app".replace(/\/+$/, "");
+        const BACKEND_URL = "https://web-production-6921540b.up.railway.app".replace(/\/+$/, "");
         const DEFAULT_HEADERS = { "Accept": "application/json" };
         const GOLD_SL_BUFFER_USD = 12.0;
 
         let currentCandleClosePrice = 0;
-        const usdToIdrRate = 15800;
+        const usdToIdrRate = 16200;
         let liveMacroEvents = [];
         let backendOnline = false;
 
@@ -475,7 +475,7 @@
                     runningSellStart = `Selesai (${tsStr})`;
                 }
                 if (runningPhase !== "BUY") {
-                    runningBuyStart = ts_str = tsStr;
+                    runningBuyStart = tsStr;
                 }
                 runningPhase = "BUY";
                 activeSignal = "BUY";
@@ -801,7 +801,79 @@
             return 100 - (100 / (1 + rs));
         }
 
+        function processOhlcvArrays(closesD1, highsD1, lowsD1, timesD1, closes5, quoteVolUsd) {
+            if (!closesD1.length || !closes5.length) return;
+
+            currentCandleClosePrice = closes5[closes5.length - 1];
+            const rsiD1 = calculateRsiSwing7(closesD1);
+            const rsi5 = calculateRsiSwing7(closes5);
+
+            if (rsiD1 !== null) latestRsiD1 = rsiD1;
+            if (rsi5 !== null) latestRsiM5 = rsi5;
+
+            liveMa50 = closesD1.slice(-50).reduce((a, b) => a + b, 0) / Math.min(closesD1.length, 50);
+            liveMa200 = closesD1.slice(-200).reduce((a, b) => a + b, 0) / Math.min(closesD1.length, 200);
+
+            const recHighs = highsD1.slice(-20);
+            const recLows = lowsD1.slice(-20);
+            const recTimes = timesD1.slice(-20);
+
+            const sHigh = Math.max(...recHighs);
+            const sLow = Math.min(...recLows);
+            swingHighTimeStr = msToWIB(recTimes[recHighs.indexOf(sHigh)]);
+            swingLowTimeStr = msToWIB(recTimes[recLows.indexOf(sLow)]);
+
+            const m5Last = closes5[closes5.length - 1];
+            const m5Prev = closes5[closes5.length - 2];
+            const m5Prev3 = closes5[closes5.length - 3];
+
+            const m5SellConfirmed = (latestRsiM5 >= 65) || (latestRsiM5 >= 58 && m5Last < m5Prev && m5Prev >= m5Prev3);
+            const m5BuyConfirmed = (latestRsiM5 <= 35) || (latestRsiM5 <= 42 && m5Last > m5Prev && m5Prev <= m5Prev3);
+
+            if (m5SellConfirmed) m5ConfirmationDirection = 'SELL';
+            else if (m5BuyConfirmed) m5ConfirmationDirection = 'BUY';
+            else m5ConfirmationDirection = 'NEUTRAL';
+
+            if (!sellRefPrice) sellRefPrice = sHigh;
+            if (!buyRefPrice) buyRefPrice = sLow;
+            if (!sellSlPrice) sellSlPrice = computeGoldStopLoss("SELL", sellRefPrice, sHigh);
+            if (!buySlPrice) buySlPrice = computeGoldStopLoss("BUY", buyRefPrice, sLow);
+            if (sellSignalTimestamp === "Memuat...") sellSignalTimestamp = swingHighTimeStr;
+            if (buySignalTimestamp === "Memuat...") buySignalTimestamp = swingLowTimeStr;
+            if (slStatusText === "AMAN (Standby)") {
+                slStatusText = `Siaga (SL Buy ${formatUSD(buySlPrice)} | SL Sell ${formatUSD(sellSlPrice)})`;
+            }
+
+            const tsNow = formatNowWIB();
+            if (!checkClientStopLoss(currentCandleClosePrice, tsNow)) {
+                if (latestRsiD1 >= 70 && m5SellConfirmed) {
+                    handlePhaseTransition("SELL", tsNow, currentCandleClosePrice, sHigh);
+                } else if (latestRsiD1 <= 30 && m5BuyConfirmed) {
+                    handlePhaseTransition("BUY", tsNow, currentCandleClosePrice, sLow);
+                } else if (latestRsiD1 >= 70 || latestRsiD1 <= 30) {
+                    activeSignal = 'WAIT_M5';
+                } else {
+                    activeSignal = 'STANDBY';
+                }
+            }
+
+            const atrDaily = (sHigh - sLow) / 14.0;
+            const atrEl = document.getElementById('atr-gold-val');
+            const biasEl = document.getElementById('gold-bias-val');
+            if (atrEl) atrEl.innerText = `${formatUSD(atrDaily)} / hari`;
+            if (biasEl) biasEl.innerText = currentCandleClosePrice >= liveMa50 ? "Bullish di atas MA50 D1" : "Koreksi di bawah MA50 D1";
+
+            if (!backendOnline) {
+                const qVolM = (quoteVolUsd || 85000000) / 1000000;
+                document.getElementById('liq-short-range').innerText = `${formatUSD(sHigh)} - ${formatUSD(sHigh + 18)}`;
+                document.getElementById('liq-short-vol').innerText = `${Math.max(18.5, qVolM * 0.42).toFixed(2)}M USD`;
+                document.getElementById('liq-long-range').innerText = `${formatUSD(sLow - 18)} - ${formatUSD(sLow)}`;
+                document.getElementById('liq-long-vol').innerText = `${Math.max(15.2, qVolM * 0.36).toFixed(2)}M USD`;
+            }
+        }
+
         async function fetchDirectGoldKlines() {
+            // 1. Coba Binance PAXGUSDT (1:1 XAU/USD)
             try {
                 const [resD1, resM5, res24] = await Promise.all([
                     fetch('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=220', { cache: 'no-store' }),
@@ -814,72 +886,41 @@
                     const km5 = await resM5.json();
                     const t24 = res24.ok ? await res24.json() : {};
 
-                    const closesD1 = kd1.map(k => parseFloat(k[4]));
-                    const highsD1 = kd1.map(k => parseFloat(k[2]));
-                    const lowsD1 = kd1.map(k => parseFloat(k[3]));
-                    const timesD1 = kd1.map(k => parseInt(k[0], 10));
-                    const closes5 = km5.map(k => parseFloat(k[4]));
+                    processOhlcvArrays(
+                        kd1.map(k => parseFloat(k[4])),
+                        kd1.map(k => parseFloat(k[2])),
+                        kd1.map(k => parseFloat(k[3])),
+                        kd1.map(k => parseInt(k[0], 10)),
+                        km5.map(k => parseFloat(k[4])),
+                        parseFloat(t24.quoteVolume || 85000000)
+                    );
+                    return;
+                }
+            } catch (e) {}
 
-                    currentCandleClosePrice = closes5[closes5.length - 1];
-                    const rsiD1 = calculateRsiSwing7(closesD1);
-                    const rsi5 = calculateRsiSwing7(closes5);
+            // 2. Fallback otomatis ke CryptoCompare PAXG (D1 & M5) jika Binance diblokir ISP
+            try {
+                const [ccD1, ccM5] = await Promise.all([
+                    fetch('https://min-api.cryptocompare.com/data/v2/histoday?fsym=PAXG&tsym=USD&limit=210', { cache: 'no-store' }),
+                    fetch('https://min-api.cryptocompare.com/data/v2/histominute?fsym=PAXG&tsym=USD&aggregate=5&limit=60', { cache: 'no-store' })
+                ]);
 
-                    if (rsiD1 !== null) latestRsiD1 = rsiD1;
-                    if (rsi5 !== null) latestRsiM5 = rsi5;
+                if (ccD1.ok && ccM5.ok) {
+                    const d1Json = await ccD1.json();
+                    const m5Json = await ccM5.json();
+                    const rowsD1 = d1Json?.Data?.Data || [];
+                    const rowsM5 = m5Json?.Data?.Data || [];
 
-                    liveMa50 = closesD1.slice(-50).reduce((a, b) => a + b, 0) / Math.min(closesD1.length, 50);
-                    liveMa200 = closesD1.slice(-200).reduce((a, b) => a + b, 0) / Math.min(closesD1.length, 200);
-
-                    const recHighs = highsD1.slice(-20);
-                    const recLows = lowsD1.slice(-20);
-                    const recTimes = timesD1.slice(-20);
-
-                    const sHigh = Math.max(...recHighs);
-                    const sLow = Math.min(...recLows);
-                    swingHighTimeStr = msToWIB(recTimes[recHighs.indexOf(sHigh)]);
-                    swingLowTimeStr = msToWIB(recTimes[recLows.indexOf(sLow)]);
-
-                    const m5Last = closes5[closes5.length - 1];
-                    const m5Prev = closes5[closes5.length - 2];
-                    const m5Prev3 = closes5[closes5.length - 3];
-
-                    const m5SellConfirmed = (latestRsiM5 >= 65) || (latestRsiM5 >= 58 && m5Last < m5Prev && m5Prev >= m5Prev3);
-                    const m5BuyConfirmed = (latestRsiM5 <= 35) || (latestRsiM5 <= 42 && m5Last > m5Prev && m5Prev <= m5Prev3);
-
-                    if (m5SellConfirmed) m5ConfirmationDirection = 'SELL';
-                    else if (m5BuyConfirmed) m5ConfirmationDirection = 'BUY';
-                    else m5ConfirmationDirection = 'NEUTRAL';
-
-                    if (!sellRefPrice) sellRefPrice = sHigh;
-                    if (!buyRefPrice) buyRefPrice = sLow;
-                    if (!sellSlPrice) sellSlPrice = computeGoldStopLoss("SELL", sellRefPrice, sHigh);
-                    if (!buySlPrice) buySlPrice = computeGoldStopLoss("BUY", buyRefPrice, sLow);
-                    if (sellSignalTimestamp === "Memuat...") sellSignalTimestamp = swingHighTimeStr;
-                    if (buySignalTimestamp === "Memuat...") buySignalTimestamp = swingLowTimeStr;
-
-                    const tsNow = formatNowWIB();
-                    if (!checkClientStopLoss(currentCandleClosePrice, tsNow)) {
-                        if (latestRsiD1 >= 70 && m5SellConfirmed) {
-                            handlePhaseTransition("SELL", tsNow, currentCandleClosePrice, sHigh);
-                        } else if (latestRsiD1 <= 30 && m5BuyConfirmed) {
-                            handlePhaseTransition("BUY", tsNow, currentCandleClosePrice, sLow);
-                        } else if (latestRsiD1 >= 70 || latestRsiD1 <= 30) {
-                            activeSignal = 'WAIT_M5';
-                        } else {
-                            activeSignal = 'STANDBY';
-                        }
-                    }
-
-                    const atrDaily = (sHigh - sLow) / 14.0;
-                    document.getElementById('atr-gold-val').innerText = `${formatUSD(atrDaily)} / hari`;
-                    document.getElementById('gold-bias-val').innerText = currentCandleClosePrice >= liveMa50 ? "Bullish di atas MA50 D1" : "Koreksi di bawah MA50 D1";
-
-                    if (!backendOnline) {
-                        const qVolM = (parseFloat(t24.quoteVolume || 85000000)) / 1000000;
-                        document.getElementById('liq-short-range').innerText = `${formatUSD(sHigh)} - ${formatUSD(sHigh + 18)}`;
-                        document.getElementById('liq-short-vol').innerText = `${Math.max(18.5, qVolM * 0.42).toFixed(2)}M USD`;
-                        document.getElementById('liq-long-range').innerText = `${formatUSD(sLow - 18)} - ${formatUSD(sLow)}`;
-                        document.getElementById('liq-long-vol').innerText = `${Math.max(15.2, qVolM * 0.36).toFixed(2)}M USD`;
+                    if (rowsD1.length > 10 && rowsM5.length > 10) {
+                        processOhlcvArrays(
+                            rowsD1.map(r => parseFloat(r.close)),
+                            rowsD1.map(r => parseFloat(r.high)),
+                            rowsD1.map(r => parseFloat(r.low)),
+                            rowsD1.map(r => parseInt(r.time, 10) * 1000),
+                            rowsM5.map(r => parseFloat(r.close)),
+                            92000000
+                        );
+                        return;
                     }
                 }
             } catch (e) {}
@@ -952,7 +993,6 @@
             if (keyRes) keyRes.innerText = formatUSD(sellRefPrice);
             if (keySup) keySup.innerText = formatUSD(buyRefPrice);
 
-            // Update Panel Stop Loss
             const slSysStatus = document.getElementById('sl-system-status');
             const slBuyCard = document.getElementById('sl-buy-card');
             const slSellCard = document.getElementById('sl-sell-card');
@@ -1024,7 +1064,7 @@
 
         async function fetchFallbackNewsDirect() {
             try {
-                const res = await fetch('https://min-api.cryptocompare.com/data/v2/news/?categories=Gold,Commodity,Macro&excludeCategories=Sponsored');
+                const res = await fetch('https://min-api.cryptocompare.com/data/v2/news/?categories=Gold,Commodity,Macro,Market&excludeCategories=Sponsored');
                 if (res.ok) {
                     const data = await res.json();
                     const articles = (data.Data || []).slice(0, 6).map(item => {
@@ -1119,7 +1159,8 @@
                 });
                 const json = await res.json();
 
-                if (json.status === "online") {
+                // Pastikan backend adalah service Gold (XAU/USD), bukan service BTC
+                if (json.status === "online" && json.asset === "XAU/USD") {
                     backendOnline = true;
                     if (badge) {
                         badge.className = "text-[10px] px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded font-semibold flex items-center gap-1";
@@ -1178,12 +1219,14 @@
 
                     document.getElementById('backend-sync-time').innerText = `Sync: ${json.last_updated}`;
                     updateTechnicalIndicatorsUI();
+                    return;
                 }
+                throw new Error("Backend belum diset ke asset XAU/USD");
             } catch (err) {
                 backendOnline = false;
                 if (badge) {
-                    badge.className = "text-[10px] px-2 py-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded font-semibold flex items-center gap-1";
-                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Direct XAU/USD Live`;
+                    badge.className = "text-[10px] px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded font-semibold flex items-center gap-1";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Direct XAU/USD Live`;
                 }
                 fetchFallbackNewsDirect();
                 fetchDirectForexFactoryCalendar();
