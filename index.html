@@ -129,7 +129,7 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-700/60 text-[10px] text-slate-400 flex justify-between items-center">
-                    <span>Engine: XAU/USD D1 + M5 Risk Guard</span>
+                    <span id="data-source-label">Engine: XAU/USD D1 + M5 Risk Guard</span>
                     <span class="text-slate-500" id="backend-sync-time">Sinkronisasi aktif</span>
                 </div>
             </div>
@@ -162,7 +162,7 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-700/60 mt-3 text-[10px] text-slate-400 flex justify-between items-center">
-                    <span>Sumber: Macro & Commodity News Aggregator</span>
+                    <span>Sumber: Gold & Macro News Aggregator</span>
                     <span class="text-slate-500" id="news-last-update">Auto-update aktif</span>
                 </div>
             </div>
@@ -384,7 +384,8 @@
 
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script type="text/javascript">
-        const BACKEND_URL = "https://gold-backend-production-7bf27690.up.railway.app".replace(/\/+$/, "");
+        // GANTI DENGAN URL PUBLIC DOMAIN RAILWAY BACKEND GOLD KAMU
+        const BACKEND_URL = "https://GANTI-DENGAN-URL-RAILWAY-GOLD-KAMU.up.railway.app".replace(/\/+$/, "");
         const DEFAULT_HEADERS = { "Accept": "application/json" };
         const GOLD_SL_BUFFER_USD = 12.0;
 
@@ -512,6 +513,15 @@
         function formatUSD(val) {
             if (!val || Number.isNaN(Number(val))) return "Memuat...";
             return `$${Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
+        function renderLivePriceHeader(priceUsd) {
+            if (!priceUsd || priceUsd <= 0) return;
+            currentCandleClosePrice = priceUsd;
+            const priceElem = document.getElementById('live-price');
+            const priceIdrElem = document.getElementById('live-price-idr');
+            if (priceElem) priceElem.innerText = formatUSD(priceUsd);
+            if (priceIdrElem) priceIdrElem.innerText = `Rp ${Math.round(priceUsd * usdToIdrRate).toLocaleString('id-ID')} / oz`;
         }
 
         function formatNowWIB() {
@@ -804,7 +814,7 @@
         function processOhlcvArrays(closesD1, highsD1, lowsD1, timesD1, closes5, quoteVolUsd) {
             if (!closesD1.length || !closes5.length) return;
 
-            currentCandleClosePrice = closes5[closes5.length - 1];
+            renderLivePriceHeader(closes5[closes5.length - 1]);
             const rsiD1 = calculateRsiSwing7(closesD1);
             const rsi5 = calculateRsiSwing7(closes5);
 
@@ -873,7 +883,7 @@
         }
 
         async function fetchDirectGoldKlines() {
-            // 1. Coba Binance PAXGUSDT (1:1 XAU/USD)
+            if (backendOnline) return;
             try {
                 const [resD1, resM5, res24] = await Promise.all([
                     fetch('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=220', { cache: 'no-store' }),
@@ -894,60 +904,14 @@
                         km5.map(k => parseFloat(k[4])),
                         parseFloat(t24.quoteVolume || 85000000)
                     );
-                    return;
-                }
-            } catch (e) {}
-
-            // 2. Fallback otomatis ke CryptoCompare PAXG (D1 & M5) jika Binance diblokir ISP
-            try {
-                const [ccD1, ccM5] = await Promise.all([
-                    fetch('https://min-api.cryptocompare.com/data/v2/histoday?fsym=PAXG&tsym=USD&limit=210', { cache: 'no-store' }),
-                    fetch('https://min-api.cryptocompare.com/data/v2/histominute?fsym=PAXG&tsym=USD&aggregate=5&limit=60', { cache: 'no-store' })
-                ]);
-
-                if (ccD1.ok && ccM5.ok) {
-                    const d1Json = await ccD1.json();
-                    const m5Json = await ccM5.json();
-                    const rowsD1 = d1Json?.Data?.Data || [];
-                    const rowsM5 = m5Json?.Data?.Data || [];
-
-                    if (rowsD1.length > 10 && rowsM5.length > 10) {
-                        processOhlcvArrays(
-                            rowsD1.map(r => parseFloat(r.close)),
-                            rowsD1.map(r => parseFloat(r.high)),
-                            rowsD1.map(r => parseFloat(r.low)),
-                            rowsD1.map(r => parseInt(r.time, 10) * 1000),
-                            rowsM5.map(r => parseFloat(r.close)),
-                            92000000
-                        );
-                        return;
-                    }
                 }
             } catch (e) {}
         }
 
         async function fetchRealtimePrice() {
-            const priceElem = document.getElementById('live-price');
-            const priceIdrElem = document.getElementById('live-price-idr');
-
-            await fetchDirectGoldKlines();
-
-            if (!currentCandleClosePrice) {
-                try {
-                    const resCC = await fetch('https://min-api.cryptocompare.com/data/price?fsym=PAXG&tsyms=USD', { cache: 'no-store' });
-                    if (resCC.ok) {
-                        const dataCC = await resCC.json();
-                        currentCandleClosePrice = parseFloat(dataCC.USD);
-                    }
-                } catch (e) {}
+            if (!backendOnline) {
+                await fetchDirectGoldKlines();
             }
-
-            if (currentCandleClosePrice > 0) {
-                const priceIdr = currentCandleClosePrice * usdToIdrRate;
-                if (priceElem) priceElem.innerText = formatUSD(currentCandleClosePrice);
-                if (priceIdrElem) priceIdrElem.innerText = `Rp ${Math.round(priceIdr).toLocaleString('id-ID')} / oz`;
-            }
-
             updateTechnicalIndicatorsUI();
         }
 
@@ -1056,32 +1020,11 @@
         document.getElementById('btn-refresh-price')?.addEventListener('click', () => {
             const icon = document.getElementById('icon-refresh');
             icon?.classList.add('animate-spin');
-            fetchRealtimePrice().finally(() => setTimeout(() => icon?.classList.remove('animate-spin'), 500));
+            syncBackendData().finally(() => setTimeout(() => icon?.classList.remove('animate-spin'), 500));
         });
 
         setInterval(fetchRealtimePrice, 3000);
         fetchRealtimePrice();
-
-        async function fetchFallbackNewsDirect() {
-            try {
-                const res = await fetch('https://min-api.cryptocompare.com/data/v2/news/?categories=Gold,Commodity,Macro,Market&excludeCategories=Sponsored');
-                if (res.ok) {
-                    const data = await res.json();
-                    const articles = (data.Data || []).slice(0, 6).map(item => {
-                        const dt = new Date(item.published_on * 1000);
-                        return {
-                            source: item.source_info?.name || item.source || "MacroWire",
-                            date: `${dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, ${dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`,
-                            category: "XAU/USD",
-                            title: item.title,
-                            body: (item.body || "").slice(0, 160) + "...",
-                            url: item.url
-                        };
-                    });
-                    if (articles.length > 0) renderNewsCards(articles);
-                }
-            } catch (e) {}
-        }
 
         function mapForexFactoryEvents(rawList) {
             const now = new Date();
@@ -1159,7 +1102,6 @@
                 });
                 const json = await res.json();
 
-                // Pastikan backend adalah service Gold (XAU/USD), bukan service BTC
                 if (json.status === "online" && json.asset === "XAU/USD") {
                     backendOnline = true;
                     if (badge) {
@@ -1167,8 +1109,14 @@
                         badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Backend Online`;
                     }
 
+                    if (json.data_source) {
+                        const dsLbl = document.getElementById('data-source-label');
+                        if (dsLbl) dsLbl.innerText = `Sumber: ${json.data_source}`;
+                    }
+
                     if (json.rsi_monitor) {
                         const rm = json.rsi_monitor;
+                        if (typeof rm.last_price === 'number' && rm.last_price > 0) renderLivePriceHeader(rm.last_price);
                         if (typeof rm.rsi_d1 === 'number') latestRsiD1 = rm.rsi_d1;
                         if (typeof rm.rsi_m5 === 'number') latestRsiM5 = rm.rsi_m5;
                         if (rm.m5_direction) m5ConfirmationDirection = rm.m5_direction;
@@ -1176,6 +1124,13 @@
                         if (typeof rm.ma200 === 'number') liveMa200 = rm.ma200;
                         if (rm.swing_high_time) swingHighTimeStr = rm.swing_high_time;
                         if (rm.swing_low_time) swingLowTimeStr = rm.swing_low_time;
+                    }
+
+                    if (json.macro_gold) {
+                        const atrEl = document.getElementById('atr-gold-val');
+                        const biasEl = document.getElementById('gold-bias-val');
+                        if (atrEl) atrEl.innerText = json.macro_gold.atr_daily;
+                        if (biasEl) biasEl.innerText = json.macro_gold.gold_bias;
                     }
 
                     if (json.state) {
@@ -1213,22 +1168,19 @@
 
                     if (json.news && json.news.length > 0) {
                         renderNewsCards(json.news);
-                    } else {
-                        fetchFallbackNewsDirect();
                     }
 
                     document.getElementById('backend-sync-time').innerText = `Sync: ${json.last_updated}`;
                     updateTechnicalIndicatorsUI();
                     return;
                 }
-                throw new Error("Backend belum diset ke asset XAU/USD");
+                throw new Error("URL Backend belum mengarah ke service Gold XAU/USD");
             } catch (err) {
                 backendOnline = false;
                 if (badge) {
-                    badge.className = "text-[10px] px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded font-semibold flex items-center gap-1";
-                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Direct XAU/USD Live`;
+                    badge.className = "text-[10px] px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded font-semibold flex items-center gap-1";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Set URL Backend Gold`;
                 }
-                fetchFallbackNewsDirect();
                 fetchDirectForexFactoryCalendar();
             }
         }
@@ -1329,7 +1281,7 @@
             syncBackendData().finally(() => setTimeout(() => icon?.classList.remove('animate-spin'), 500));
         });
 
-        setInterval(syncBackendData, 15000);
+        setInterval(syncBackendData, 10000);
         syncBackendData();
 
         async function sendWhatsAppAlert(signalType, rsiValue, price, stopLossVal, isTest = false) {
