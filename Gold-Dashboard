@@ -398,7 +398,7 @@
 
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script type="text/javascript">
-        const BACKEND_URL = "https://recognised-high-dip-beverages.trycloudflare.com".replace(/\/+$/, "");
+        const BACKEND_URL = "https://gold-backend-production-7bf27690.up.railway.app".replace(/\/+$/, "");
         const DEFAULT_HEADERS = {
             "Accept": "application/json"
         };
